@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<title>Tryout Scorecard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #1a1a2e; color: #e0e0e0; padding: 12px; }
+  h1 { text-align: center; font-size: 1.3rem; margin-bottom: 8px; color: #fff; }
+  .legend { text-align: center; font-size: 0.75rem; color: #888; margin-bottom: 12px; }
+  .player-card { background: #16213e; border-radius: 10px; padding: 12px; margin-bottom: 12px; border: 1px solid #0f3460; }
+  .player-header { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .player-header input[type="text"] { flex: 1; background: #0f3460; border: none; border-radius: 6px; padding: 8px 10px; color: #fff; font-size: 1rem; }
+  .positions { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .pos-btn { background: #0f3460; border: 1px solid #1a4a8a; border-radius: 6px; padding: 5px 10px; color: #aaa; font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+  .pos-btn.active { background: #e94560; border-color: #e94560; color: #fff; }
+  .ratings { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .rating-row { display: flex; align-items: center; gap: 6px; }
+  .rating-label { font-size: 0.8rem; font-weight: 600; width: 60px; color: #ccc; }
+  .stars { display: flex; gap: 2px; }
+  .star { width: 28px; height: 28px; background: #0f3460; border: none; border-radius: 4px; color: #555; font-size: 1rem; cursor: pointer; transition: all 0.15s; }
+  .star.on { background: #e94560; color: #fff; }
+  .notes-input { width: 100%; background: #0f3460; border: none; border-radius: 6px; padding: 8px 10px; color: #fff; font-size: 0.85rem; resize: none; height: 36px; }
+  .tier-row { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+  .tier-label { font-size: 0.8rem; font-weight: 600; color: #ccc; }
+  .tier-btn { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #333; background: none; color: #888; font-weight: 700; font-size: 0.85rem; cursor: pointer; transition: all 0.15s; }
+  .tier-btn.tier-a { border-color: #4ecca3; }
+  .tier-btn.tier-b { border-color: #f0c040; }
+  .tier-btn.tier-c { border-color: #e94560; }
+  .tier-btn.active.tier-a { background: #4ecca3; color: #000; }
+  .tier-btn.active.tier-b { background: #f0c040; color: #000; }
+  .tier-btn.active.tier-c { background: #e94560; color: #fff; }
+  .add-btn { display: block; width: 100%; padding: 14px; background: #e94560; border: none; border-radius: 10px; color: #fff; font-size: 1rem; font-weight: 700; cursor: pointer; margin-top: 8px; }
+  .delete-btn { background: none; border: none; color: #555; font-size: 1.2rem; cursor: pointer; padding: 4px 8px; }
+  .summary-btn { display: block; width: 100%; padding: 14px; background: #4ecca3; border: none; border-radius: 10px; color: #000; font-size: 1rem; font-weight: 700; cursor: pointer; margin-top: 6px; }
+  .summary { background: #16213e; border-radius: 10px; padding: 14px; margin-top: 12px; display: none; }
+  .summary h2 { font-size: 1rem; margin-bottom: 8px; color: #4ecca3; }
+  .summary-tier { margin-bottom: 10px; }
+  .summary-tier h3 { font-size: 0.9rem; margin-bottom: 4px; }
+  .summary-player { font-size: 0.85rem; color: #ccc; padding: 2px 0; }
+  .number { background: #e94560; color: #fff; border-radius: 50%; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<h1>⚾ Tryout Scorecard</h1>
+<div class="legend">1-5 ratings · Tap positions · Tier = your gut pick</div>
+
+<div id="players"></div>
+<button class="add-btn" onclick="addPlayer()">+ Add Player</button>
+<button class="summary-btn" onclick="showSummary()">📋 View Summary</button>
+<div class="summary" id="summary"></div>
+
+<script>
+let playerCount = 0;
+const categories = ['Arm', 'Bat', 'Glove', 'Compete'];
+const positions = ['P', 'C', 'IF', 'OF'];
+
+function addPlayer() {
+  playerCount++;
+  const card = document.createElement('div');
+  card.className = 'player-card';
+  card.id = `player-${playerCount}`;
+  const n = playerCount;
+
+  card.innerHTML = `
+    <div class="player-header">
+      <div class="number">${n}</div>
+      <input type="text" placeholder="Name" id="name-${n}">
+      <button class="delete-btn" onclick="this.closest('.player-card').remove()">✕</button>
+    </div>
+    <div class="positions" id="pos-${n}">
+      ${positions.map(p => `<button class="pos-btn" onclick="this.classList.toggle('active')">${p}</button>`).join('')}
+    </div>
+    <div class="ratings">
+      ${categories.map(cat => `
+        <div class="rating-row">
+          <span class="rating-label">${cat}</span>
+          <div class="stars" id="stars-${cat}-${n}">
+            ${[1,2,3,4,5].map(i => `<button class="star" onclick="rate('${cat}',${n},${i})">${i}</button>`).join('')}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+    <textarea class="notes-input" placeholder="Notes..." id="notes-${n}"></textarea>
+    <div class="tier-row">
+      <span class="tier-label">Tier:</span>
+      <button class="tier-btn tier-a" onclick="setTier(${n},'A',this)">A</button>
+      <button class="tier-btn tier-b" onclick="setTier(${n},'B',this)">B</button>
+      <button class="tier-btn tier-c" onclick="setTier(${n},'C',this)">C</button>
+    </div>
+  `;
+  document.getElementById('players').appendChild(card);
+  card.querySelector('input').focus();
+}
+
+function rate(cat, n, val) {
+  const stars = document.getElementById(`stars-${cat}-${n}`).children;
+  for (let i = 0; i < 5; i++) {
+    stars[i].classList.toggle('on', i < val);
+  }
+  stars[0].parentElement.dataset.val = val;
+}
+
+function setTier(n, tier, btn) {
+  const row = btn.parentElement;
+  row.querySelectorAll('.tier-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  row.dataset.tier = tier;
+}
+
+function showSummary() {
+  const cards = document.querySelectorAll('.player-card');
+  const players = [];
+  cards.forEach(card => {
+    const id = card.id.split('-')[1];
+    const name = card.querySelector(`#name-${id}`).value || `Player ${id}`;
+    const pos = [...card.querySelectorAll('.pos-btn.active')].map(b => b.textContent);
+    const ratings = {};
+    let total = 0;
+    categories.forEach(cat => {
+      const el = card.querySelector(`#stars-${cat}-${id}`);
+      const v = parseInt(el.dataset.val) || 0;
+      ratings[cat] = v;
+      total += v;
+    });
+    const tier = card.querySelector('.tier-row').dataset.tier || '—';
+    const notes = card.querySelector(`#notes-${id}`).value;
+    players.push({ name, pos, ratings, total, tier, notes });
+  });
+
+  players.sort((a, b) => {
+    const tierOrder = { A: 0, B: 1, C: 2, '—': 3 };
+    const td = (tierOrder[a.tier] ?? 3) - (tierOrder[b.tier] ?? 3);
+    return td !== 0 ? td : b.total - a.total;
+  });
+
+  let html = '<h2>📋 Tryout Summary</h2>';
+  ['A', 'B', 'C', '—'].forEach(tier => {
+    const group = players.filter(p => p.tier === tier);
+    if (!group.length) return;
+    const label = tier === '—' ? 'Untiered' : `Tier ${tier}`;
+    html += `<div class="summary-tier"><h3>${label}</h3>`;
+    group.forEach(p => {
+      const r = categories.map(c => `${c[0]}:${p.ratings[c]}`).join(' ');
+      html += `<div class="summary-player"><strong>${p.name}</strong> [${p.pos.join('/')}] — ${r} (${p.total}) ${p.notes ? '· ' + p.notes : ''}</div>`;
+    });
+    html += '</div>';
+  });
+
+  const el = document.getElementById('summary');
+  el.innerHTML = html;
+  el.style.display = 'block';
+  el.scrollIntoView({ behavior: 'smooth' });
+}
+
+// Start with 3 blank cards
+addPlayer(); addPlayer(); addPlayer();
+</script>
+</body>
+</html>
